@@ -1,0 +1,27 @@
+# Virtual Environment
+.venv/
+.venv-1/
+venv/
+ENV/
+env/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment Variables & Secrets
+.env
+python backend/.env
+
+# Local Database Files
+database/*.db
+*.db
+*.sqlite3
+
+# IDE & OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+

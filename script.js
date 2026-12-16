@@ -1,0 +1,1 @@
+console.log("Smart College Lost & Found Portal Loaded Successfully");
