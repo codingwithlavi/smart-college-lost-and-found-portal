@@ -1,7 +1,12 @@
 // ========== Report Lost Item Script ==========
-const API_BASE_URL = (typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes(':5500') && !window.location.origin.startsWith('file'))
-    ? `${window.location.origin}/api`
-    : 'http://127.0.0.1:5000/api';
+const API_BASE_URL = (() => {
+    if (typeof window === 'undefined' || !window.location || !window.location.origin) {
+        return 'http://127.0.0.1:5000/api';
+    }
+    const origin = window.location.origin;
+    const isLocalHost = origin.startsWith('file') || origin.includes('127.0.0.1') || origin.includes('localhost');
+    return (!isLocalHost || origin.includes(':5000')) ? `${origin}/api` : 'http://127.0.0.1:5000/api';
+})();
 
 function showAlert(message, type = 'danger') {
     const alertContainer = document.getElementById('alertContainer');

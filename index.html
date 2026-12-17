@@ -33,7 +33,7 @@
                     <a class="nav-link" href="search.html"><i class="fa-solid fa-magnifying-glass me-1"></i> Search Items</a>
                 </li>
             </ul>
-            <div class="d-flex gap-2">
+            <div class="d-flex gap-2" id="navAuthActions">
                 <a href="login.html" class="btn btn-light btn-sm"><i class="fa-solid fa-arrow-right-to-bracket"></i> Login</a>
                 <a href="register.html" class="btn btn-warning btn-sm"><i class="fa-solid fa-user-plus"></i> Register</a>
             </div>
@@ -45,6 +45,7 @@
     <div class="hero-wrapper text-center">
         <div class="badge-pill-header shadow-sm">
             <i class="fa-solid fa-shield-halved text-warning"></i> Official Campus Portal &bull; Fast, Secure & Verified
+            <span id="backendStatusBadge" class="badge bg-secondary ms-2">Connecting...</span>
         </div>
 
         <h1 class="hero-title">
@@ -185,24 +186,67 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="js/script.js"></script>
 <script>
-    // Fetch live statistics on home page load
+    const RENDER_API_URL = 'https://smart-college-lost-found-06ou.onrender.com/api';
+
+    function getPreferredApiCandidates() {
+        const origin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '';
+        const isLocalDev = !origin || origin.startsWith('file') || origin.includes('127.0.0.1') || origin.includes('localhost');
+        if (!isLocalDev || origin.includes(':5000')) {
+            return [`${origin}/api`];
+        }
+        return ['http://127.0.0.1:5000/api', RENDER_API_URL];
+    }
+
+    // Update navbar if student is already logged in
+    document.addEventListener("DOMContentLoaded", () => {
+        const authContainer = document.getElementById("navAuthActions");
+        if (authContainer && typeof getCurrentUser === "function" && getCurrentUser()) {
+            authContainer.innerHTML = `
+                <a href="dashboard.html" class="btn btn-light btn-sm"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                <button type="button" onclick="logoutUser()" class="btn btn-warning btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+            `;
+        }
+    });
+
+    // Connect to Flask backend for live health & statistics on home page load
     document.addEventListener("DOMContentLoaded", async () => {
-        try {
-            const apiBase = (typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes(':5500') && !window.location.origin.startsWith('file'))
-                ? `${window.location.origin}/api`
-                : 'http://127.0.0.1:5000/api';
-            const res = await fetch(`${apiBase}/dashboard/stats`);
-            if (res.ok) {
-                const data = await res.json();
-                const lostEl = document.getElementById("homeLostCount");
-                const foundEl = document.getElementById("homeFoundCount");
-                const resEl = document.getElementById("homeResolvedCount");
-                if (lostEl) lostEl.textContent = data.total_lost || 0;
-                if (foundEl) foundEl.textContent = data.total_found || 0;
-                if (resEl) resEl.textContent = data.total_resolved || 0;
+        const badge = document.getElementById("backendStatusBadge");
+        const candidates = getPreferredApiCandidates();
+        let connected = false;
+
+        for (const apiBase of candidates) {
+            try {
+                const [healthRes, statsRes] = await Promise.all([
+                    fetch(`${apiBase}/health/db`),
+                    fetch(`${apiBase}/dashboard/stats`)
+                ]);
+
+                if (statsRes.ok) {
+                    const data = await statsRes.json();
+                    const lostEl = document.getElementById("homeLostCount");
+                    const foundEl = document.getElementById("homeFoundCount");
+                    const resEl = document.getElementById("homeResolvedCount");
+                    if (lostEl) lostEl.textContent = data.total_lost || 0;
+                    if (foundEl) foundEl.textContent = data.total_found || 0;
+                    if (resEl) resEl.textContent = data.total_resolved || 0;
+                }
+
+                if (healthRes.ok && badge) {
+                    const health = await healthRes.json();
+                    const isCloud = apiBase.includes('onrender.com');
+                    badge.className = "badge bg-success ms-2";
+                    badge.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i> ${isCloud ? 'Cloud' : 'Local'} Backend (${health.database_engine || 'DB'})`;
+                    connected = true;
+                    break;
+                }
+            } catch (e) {
+                console.log(`Backend candidate ${apiBase} unreachable:`, e);
             }
-        } catch (e) {
-            console.log("Stats fetch notice:", e);
+        }
+
+        if (!connected && badge) {
+            badge.className = "badge bg-danger ms-2";
+            badge.innerHTML = '<i class="fa-solid fa-circle-xmark me-1"></i> Backend Offline';
         }
     });
 </script>
